@@ -19,10 +19,15 @@
 
 ## 2. 구글 준비(한 번만, 15분쯤)
 
-1. <https://console.cloud.google.com> → 위쪽 프로젝트 고르기 → **새 프로젝트**(이름 예: `youtube-board`).
-2. **API 및 서비스 → 라이브러리**에서 두 개를 찾아 **사용**을 누릅니다.
-   - `YouTube Data API v3`
-   - `YouTube Analytics API`
+0. **요금**: 아래 두 API 는 돈을 받지 않습니다. 하루 사용량만 있고, 다 쓰면 다음 날까지 오류(403)만 납니다. 사용량을 더 받으려면 돈이 아니라 구글 심사를 거칩니다. 결제 계정이 없어도 됩니다.
+   - 유튜브 채널이 있는 구글 계정으로 로그인해 두면 다른 용도의 계정과 섞이지 않습니다(오른쪽 위 프로필 사진에서 계정 확인).
+1. **새 프로젝트 만들기**: <https://console.cloud.google.com/projectcreate> 를 엽니다.
+   - 같은 화면 가는 다른 길: <https://console.cloud.google.com/cloud-resource-manager> (리소스 관리) → **프로젝트 만들기**.
+   - 프로젝트 이름(예: `youtube-board`)을 넣습니다. 위치(조직)는 그대로 둡니다. **결제 계정** 칸이 나와도 이 두 API 에는 요금이 붙지 않습니다. → **만들기**.
+   - 다 만들어지면 맨 위 줄 'Google Cloud' 글자 오른쪽 칸에 새 프로젝트 이름이 보이는지 확인합니다. 다른 이름이면 그 칸을 눌러 새 프로젝트를 고릅니다.
+2. 아래 두 주소를 차례로 열어 **사용**을 누릅니다(1에서 만든 프로젝트가 위쪽에 보이는 상태에서).
+   - `YouTube Data API v3`: <https://console.cloud.google.com/apis/library/youtube.googleapis.com>
+   - `YouTube Analytics API`: <https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com>
 3. **Google 인증 플랫폼(OAuth 동의 화면)**
    - 시작하기 → 앱 이름(예: 유튜브 보드), 지원 이메일 = 본인, 대상 = **외부**, 연락처 = 본인 → 만들기.
    - **대상(Audience) → 앱 게시(프로덕션으로 전환)**를 누릅니다. *테스트 상태로 두면 7일마다 연결이 풀립니다.*
