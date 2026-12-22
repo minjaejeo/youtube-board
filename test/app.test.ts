@@ -60,7 +60,7 @@ async function fakeGoogle(url: string, init: RequestInit = {}): Promise<Response
     if (!dims) return json({ columnHeaders: u.searchParams.get('metrics')!.split(',').map(name => ({ name })), rows: [u.searchParams.get('metrics')!.split(',').map(() => 10)] });
     if (dims === 'day') return json({ columnHeaders: [{ name: 'day' }, { name: 'views' }, { name: 'estimatedMinutesWatched' }, { name: 'subscribersGained' }, { name: 'subscribersLost' }], rows: [['2026-12-01', 5, 30, 1, 0], ['2026-12-02', 9, 50, 2, 1]] });
     if (dims === 'video') return json({ columnHeaders: [{ name: 'video' }, { name: 'views' }, { name: 'estimatedMinutesWatched' }, { name: 'averageViewDuration' }, { name: 'averageViewPercentage' }], rows: [['vid000001', 90, 300, 120, 40.5]] });
-    if (dims === 'creatorContentType') return json({ columnHeaders: [{ name: 'creatorContentType' }, { name: 'views' }, { name: 'estimatedMinutesWatched' }], rows: [['VIDEO_ON_DEMAND', 60, 6000], ['SHORTS', 40, 30], ['LIVE_STREAM', 1, 600]] });
+    if (dims === 'creatorContentType') return json({ columnHeaders: [{ name: 'creatorContentType' }, { name: 'views' }, { name: 'estimatedMinutesWatched' }], rows: [['videoOnDemand', 60, 6000], ['shorts', 40, 30], ['liveStream', 1, 600]] /* 실제 API 는 이 모양으로 보냄 */ });
     if (dims === 'insightTrafficSourceType') return json({ error: { code: 400, message: 'bad combo', errors: [{ reason: 'badRequest' }] } }, 400);
     return json({ columnHeaders: [], rows: [] });
   }
@@ -177,6 +177,7 @@ test('대시보드: 항목별로 따로 — 하나 실패해도 나머지는 보
   assert.equal(d.ypp.subs, 312);
   assert.equal(d.ypp.longHours12m, 110); // (6000+600)/60
   assert.equal(d.ypp.shortsViews90d, 40);
+  assert.deepEqual(d.contentType.map((r: { type: string }) => r.type), ['VIDEO_ON_DEMAND', 'SHORTS', 'LIVE_STREAM']); // 화면 이름표와 같은 모양
   assert.equal((await raw('GET', '/api/dashboard?days=5', { cookie })).status, 400);
 });
 

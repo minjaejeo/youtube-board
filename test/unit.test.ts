@@ -11,7 +11,7 @@ import { openDb, audit, addQuota, quotaToday, pacificDay } from '../server/store
 import { request, NetError } from '../server/net.ts';
 import { checkReply, draftReply, draftVideo, checkVideoDraft, composeDescription, pickJson, childEnv, replyPrompt, AiError } from '../server/ai.ts';
 import { checkPatch, isoDurationSec } from '../server/youtube.ts';
-import { rowsOf, kstDate } from '../server/analytics.ts';
+import { rowsOf, kstDate, contentTypeKey } from '../server/analytics.ts';
 import { setQuiet, setLogFile, log } from '../server/log.ts';
 import { safePath } from '../server/app.ts';
 
@@ -199,4 +199,12 @@ test('기록: 파일에도 남기고, 경로는 물음표 뒤를 버린다', () 
     assert.match(text, /"path":"\/oauth\/callback"/);
     assert.doesNotMatch(text, /SECRET123/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('콘텐츠 종류 이름 맞추기(유튜브가 보내는 모양 → 화면 이름표 모양)', () => {
+  assert.equal(contentTypeKey('shorts'), 'SHORTS');
+  assert.equal(contentTypeKey('videoOnDemand'), 'VIDEO_ON_DEMAND');
+  assert.equal(contentTypeKey('liveStream'), 'LIVE_STREAM');
+  assert.equal(contentTypeKey('VIDEO_ON_DEMAND'), 'VIDEO_ON_DEMAND');
+  assert.equal(contentTypeKey(undefined), '');
 });

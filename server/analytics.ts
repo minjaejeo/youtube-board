@@ -40,6 +40,11 @@ async function report(g: Google, p: Record<string, string>): Promise<Row[]> {
   return rowsOf(await g.call(`${REPORTS}?${q}`));
 }
 
+/** 콘텐츠 종류 이름을 한 모양으로: 유튜브는 'shorts' · 'videoOnDemand' · 'liveStream' 처럼 보낸다 → 'SHORTS' · 'VIDEO_ON_DEMAND' · 'LIVE_STREAM' */
+export function contentTypeKey(v: unknown): string {
+  return String(v ?? '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+}
+
 export async function buildDashboard(g: Google, db: DB, days: number, now: number): Promise<Dashboard> {
   if (!RANGES.includes(days as (typeof RANGES)[number])) throw new HttpError(400, 'BAD_RANGE', '기간은 7 · 28 · 90 · 365일 중에서');
   const end = kstDate(now), start = kstDate(now - (days - 1) * DAY);
@@ -80,7 +85,7 @@ export async function buildDashboard(g: Google, db: DB, days: number, now: numbe
   });
   await part('contentType', async () => {
     const rows = await report(g, { ...range, dimensions: 'creatorContentType', metrics: 'views,estimatedMinutesWatched' });
-    d.contentType = rows.map(r => ({ type: String(r.creatorContentType), views: num(r.views), minutes: num(r.estimatedMinutesWatched) })).sort((a, b) => b.views - a.views);
+    d.contentType = rows.map(r => ({ type: contentTypeKey(r.creatorContentType), views: num(r.views), minutes: num(r.estimatedMinutesWatched) })).sort((a, b) => b.views - a.views);
   });
   await part('traffic', async () => {
     const rows = await report(g, { ...range, dimensions: 'insightTrafficSourceType', metrics: 'views,estimatedMinutesWatched', sort: '-views' });
@@ -98,8 +103,8 @@ export async function buildDashboard(g: Google, db: DB, days: number, now: numbe
     // 수익 조건(추정): 구독자 1,000 + (최근 12개월 일반 영상 공개 시청 4,000시간 또는 최근 90일 쇼츠 조회 1,000만)
     const y = await report(g, { startDate: kstDate(now - 364 * DAY), endDate: end, dimensions: 'creatorContentType', metrics: 'estimatedMinutesWatched' });
     const s = await report(g, { startDate: kstDate(now - 89 * DAY), endDate: end, dimensions: 'creatorContentType', metrics: 'views' });
-    const longMin = y.filter(r => r.creatorContentType === 'VIDEO_ON_DEMAND' || r.creatorContentType === 'LIVE_STREAM').reduce((a, r) => a + num(r.estimatedMinutesWatched), 0);
-    const shorts = s.filter(r => r.creatorContentType === 'SHORTS').reduce((a, r) => a + num(r.views), 0);
+    const longMin = y.filter(r => ['VIDEO_ON_DEMAND', 'LIVE_STREAM'].includes(contentTypeKey(r.creatorContentType))).reduce((a, r) => a + num(r.estimatedMinutesWatched), 0);
+    const shorts = s.filter(r => contentTypeKey(r.creatorContentType) === 'SHORTS').reduce((a, r) => a + num(r.views), 0);
     d.ypp = { subs: cachedChannel(db)?.subscribers ?? null, longHours12m: Math.round(longMin / 6) / 10, shortsViews90d: shorts };
   });
 
