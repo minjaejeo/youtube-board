@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>유튜브 보드</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <section id="login" class="hidden">
+    <form class="card login" id="loginForm">
+      <h2>▶ 유튜브 보드</h2>
+      <p class="sub">개인 채널 관리 · 로그인</p>
+      <div class="field"><label for="pw">비밀번호</label><input type="password" id="pw" autocomplete="current-password" required></div>
+      <div class="row"><button class="primary" type="submit">들어가기</button><span class="muted" id="loginMsg"></span></div>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <header>
+      <div class="bar">
+        <span class="brand">▶ 유튜브 보드</span>
+        <span class="muted" id="chName"></span>
+        <nav>
+          <a href="#dash" data-tab="dash">📊 대시보드</a>
+          <a href="#comments" data-tab="comments">💬 댓글 <span id="openCount"></span></a>
+          <a href="#videos" data-tab="videos">📝 영상 글</a>
+          <a href="#settings" data-tab="settings">⚙️ 연결</a>
+        </nav>
+        <span class="grow"></span>
+        <button id="logout" type="button">나가기</button>
+      </div>
+    </header>
+    <main>
+      <div id="flash"></div>
+      <div id="tab-dash" class="tab"></div>
+      <div id="tab-comments" class="tab"></div>
+      <div id="tab-videos" class="tab"></div>
+      <div id="tab-settings" class="tab"></div>
+    </main>
+  </section>
+
+  <dialog id="stepUp">
+    <form method="dialog" id="stepUpForm">
+      <h2>비밀번호 한 번 더</h2>
+      <p class="sub" id="stepUpWhy">밖으로 나가는 일이라 확인할게요(30분 동안 다시 묻지 않아요).</p>
+      <div class="field"><input type="password" id="stepUpPw" autocomplete="current-password"></div>
+      <p class="muted" id="stepUpMsg"></p>
+      <div class="row"><button class="primary" value="ok" type="submit">확인</button><button value="cancel" type="button" id="stepUpCancel">취소</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

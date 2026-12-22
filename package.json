@@ -1,0 +1,12 @@
+{
+  "name": "youtube-board",
+  "version": "0.1.0",
+  "private": true,
+  "description": "개인 유튜브 채널 관리 보드 — 통계 대시보드 · 댓글 답글 초안 · 영상 글 도우미",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --env-file=.env server/main.ts",
+    "test": "node --test --test-concurrency=1 \"test/*.test.ts\""
+  }
+}
