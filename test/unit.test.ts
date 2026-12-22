@@ -14,8 +14,6 @@ import { checkPatch, isoDurationSec } from '../server/youtube.ts';
 import { rowsOf, kstDate, contentTypeKey } from '../server/analytics.ts';
 import { setQuiet, setLogFile, log } from '../server/log.ts';
 import { safePath } from '../server/app.ts';
-import { createPostPw } from '../server/postpw.ts';
-import { writeFileSync } from 'node:fs';
 
 setQuiet(true);
 const PW = 'correct-horse-battery';
@@ -209,25 +207,4 @@ test('콘텐츠 종류 이름 맞추기(유튜브가 보내는 모양 → 화면
   assert.equal(contentTypeKey('liveStream'), 'LIVE_STREAM');
   assert.equal(contentTypeKey('VIDEO_ON_DEMAND'), 'VIDEO_ON_DEMAND');
   assert.equal(contentTypeKey(undefined), '');
-});
-
-test('올리기 비밀번호 파일: 해시만 · 맞는지 확인 · 모양이 틀리면 거부 · 지우면 없음', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ytb-pp-'));
-  try {
-    const f = join(dir, 'post-password.json');
-    const pp = createPostPw(f);
-    assert.equal(pp.isSet(), false);
-    assert.equal(await pp.verify('anything-long'), false);
-    await assert.rejects(pp.set('short'));
-    await pp.set('only-the-owner-knows');
-    assert.equal(pp.isSet(), true);
-    assert.ok(!readFileSync(f, 'utf8').includes('only-the-owner-knows'));
-    assert.equal(await pp.verify('only-the-owner-knows'), true);
-    assert.equal(await pp.verify('only-the-owner-know'), false);
-    writeFileSync(f, '{"v":1,"salt":"x","hash":"y"}'); // 망가진 파일 → 정해져 있음 + 확인 실패(실패하면 거부)
-    assert.equal(pp.isSet(), true);
-    assert.equal(await pp.verify('only-the-owner-knows'), false);
-    rmSync(f);
-    assert.equal(pp.isSet(), false);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

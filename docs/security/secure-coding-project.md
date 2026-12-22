@@ -14,7 +14,7 @@
 |---|---|---|
 | SC-AUTHZ-01 로그인 기본 | 경로표 `access:'session'` 이 기본, 예외는 `access:'public'` + `# public:` 주석 | `server/app.ts`, `server/routes.ts` |
 | SC-AUTH-01 실패 잠금 | 주소별 5번/10분 + 전체 20번/10분 | `server/auth.ts` |
-| SC-AUTH-08 중요 기능 재인증 | 구글 연결 · 끊기: `auth.confirm` → 30분 `recentlyConfirmed`, 경로에서 `needStepUp`. 유튜브에 올리기(답글 · 영상 글 반영): 로그인과 다른 '올리기 비밀번호'(`server/postpw.ts`, 해시만 파일에) → `auth.unlockPost` → 30분 `postUnlocked`, 경로에서 `needPost`. 바꿀 때는 지금 올리기 비밀번호 필요 | `server/auth.ts`, `server/postpw.ts`, `server/routes.ts` |
+| SC-AUTH-08 중요 기능 재인증 | `auth.confirm` → 30분 `recentlyConfirmed`, 경로에서 `needStepUp` | `server/auth.ts`, `server/routes.ts` |
 | SC-AUTH-11 비밀번호 비교 | 켤 때 scrypt 해시, 같은 시간 비교 | `server/auth.ts` |
 | SC-NET-06 상태 변경은 POST + 출처 · CSRF | Origin 허용 목록 · HMAC CSRF 토큰 · Host 허용 목록 | `server/app.ts` |
 | SC-NET-07 외부 응답 상한 | 전체 시간 25초 · 4MB · 리다이렉트 거부 | `server/net.ts` `request` |

@@ -26,30 +26,24 @@ async function api(method, path, body, retried = false) {
   let j = {};
   try { j = await res.json(); } catch { j = {}; }
   if (res.status === 401 && j.error === 'LOGIN_REQUIRED') { showLogin(); throw new Error('로그인이 필요해요'); }
-  if (res.status === 403 && (j.error === 'STEP_UP_REQUIRED' || j.error === 'POST_UNLOCK_REQUIRED') && !retried) {
-    if (await askSecret(j.error === 'POST_UNLOCK_REQUIRED' ? 'post' : 'login')) return api(method, path, body, true);
+  if (res.status === 403 && j.error === 'STEP_UP_REQUIRED' && !retried) {
+    if (await stepUp()) return api(method, path, body, true);
     throw new Error('취소했어요');
   }
   if (!res.ok) throw new Error(j.message || `오류 ${res.status}`);
   return j;
 }
 
-const SECRET = {
-  login: { title: '비밀번호 한 번 더', why: '중요한 일이라 로그인 비밀번호를 확인할게요(30분 동안 다시 묻지 않아요).', path: '/api/step-up' },
-  post: { title: '올리기 비밀번호', why: '유튜브에 올리는 일이라 올리기 비밀번호를 확인할게요(로그인 비밀번호와 따로 · 30분 동안 다시 묻지 않아요).', path: '/api/post-unlock' },
-};
-/** 비밀번호 확인 창(kind: login = 로그인 비밀번호 재확인, post = 올리기 비밀번호) */
-function askSecret(kind) {
-  const k = SECRET[kind];
+/** 비밀번호 재확인 창 */
+function stepUp() {
   return new Promise((resolve) => {
     const dlg = $('stepUp'), pw = $('stepUpPw'), msg = $('stepUpMsg');
     pw.value = ''; msg.textContent = '';
-    $('stepUpTitle').textContent = k.title; $('stepUpWhy').textContent = k.why;
     const done = (v) => { cleanup(); dlg.close(); resolve(v); };
     const onSubmit = async (ev) => {
       ev.preventDefault();
       try {
-        await api('POST', k.path, { password: pw.value }, true);
+        await api('POST', '/api/step-up', { password: pw.value }, true);
         done(true);
       } catch (e) { msg.textContent = e.message; }
     };
@@ -375,29 +369,7 @@ async function openVideo(id) {
 }
 
 // ── ⚙️ 연결 ──
-const ACTION = { google_connect_start: '구글 연결 시작', google_connect: '구글 연결', google_disconnect: '구글 연결 끊기', reply_post: '답글 올림', video_update: '영상 글 반영', step_up: '비밀번호 재확인', post_unlock: '올리기 비밀번호 확인', post_pw_set: '올리기 비밀번호 정하기' };
-
-/** 올리기 비밀번호 카드: 처음 정하기(로그인 비밀번호 재확인) · 바꾸기(지금 올리기 비밀번호 필요) */
-function postPwCard(s) {
-  const isSet = s.post.set;
-  const pwInput = (ph, auto) => h('input', { type: 'password', autocomplete: auto, maxlength: 200, placeholder: ph });
-  const old = pwInput('지금 올리기 비밀번호', 'current-password');
-  const next = pwInput('새 올리기 비밀번호(10자 이상)', 'new-password');
-  const again = pwInput('한 번 더', 'new-password');
-  const save = button(isSet ? '바꾸기' : '정하기', async () => {
-    if (next.value.length < 10) throw new Error('10자 이상으로 정해 주세요');
-    if (next.value !== again.value) throw new Error('두 칸이 서로 달라요');
-    await api('POST', '/api/post-password', isSet ? { old: old.value, next: next.value } : { next: next.value });
-    flash(isSet ? '올리기 비밀번호를 바꿨어요' : '올리기 비밀번호를 정했어요. 이제 답글 올리기 · 영상 글 반영 때 이것을 넣어요');
-    await renderSettings();
-  }, 'primary');
-  return card('올리기 비밀번호',
-    isSet ? '정해져 있어요 · 답글 올리기 · 영상 글 반영은 이 비밀번호를 넣어야만 돼요(로그인 비밀번호로는 안 됨)'
-      : '아직 없어요 · 정하기 전에는 답글 올리기 · 영상 글 반영이 막혀 있어요',
-    h('p', { class: 'muted', text: '로그인 비밀번호와 다르게 정하고, 파일 · 채팅 어디에도 적지 마세요. 보드에는 되돌릴 수 없는 해시만 남아요. 잊으면 보드를 끄고 var 폴더의 post-password.json 을 지운 뒤 다시 정해요.' }),
-    ...(isSet ? [h('div', { class: 'field' }, old)] : []),
-    h('div', { class: 'field' }, next), h('div', { class: 'field' }, again), save);
-}
+const ACTION = { google_connect_start: '구글 연결 시작', google_connect: '구글 연결', google_disconnect: '구글 연결 끊기', reply_post: '답글 올림', video_update: '영상 글 반영', step_up: '비밀번호 재확인' };
 async function renderSettings() {
   await loadStatus();
   const s = status, root = $('tab-settings');
@@ -436,7 +408,7 @@ async function renderSettings() {
   const a = await api('GET', '/api/audit');
   const audit = h('div', { class: 'audit' }, a.rows.length ? a.rows.map(r => h('div', { text: `${when(r.at)} · ${ACTION[r.action] ?? r.action} · ${r.ok ? '성공' : '실패'}` })) : h('span', { class: 'muted', text: '아직 기록이 없어요' }));
 
-  root.replaceChildren(card('구글 연결', '읽기: 채널 · 영상 · 댓글 · 통계 / 쓰기: 확인한 답글 · 확인한 영상 글만', g), postPwCard(s), card('사용량', null, q), aiCard, card('최근 기록', '밖으로 나간 일과 연결 변경(바꾸거나 지울 수 없음)', audit));
+  root.replaceChildren(card('구글 연결', '읽기: 채널 · 영상 · 댓글 · 통계 / 쓰기: 확인한 답글 · 확인한 영상 글만', g), card('사용량', null, q), aiCard, card('최근 기록', '밖으로 나간 일과 연결 변경(바꾸거나 지울 수 없음)', audit));
 }
 
 start().catch(e => { showLogin(); $('loginMsg').textContent = e.message; });
