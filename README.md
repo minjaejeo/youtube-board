@@ -30,6 +30,13 @@
    - `YouTube Analytics API`: <https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com>
 3. **Google 인증 플랫폼(OAuth 동의 화면)**
    - 시작하기 → 앱 이름(예: 유튜브 보드), 지원 이메일 = 본인, 대상 = **외부**, 연락처 = 본인 → 만들기.
+   - **브랜딩**(<https://console.cloud.google.com/auth/branding>)의 빈 칸을 채우고 **저장**합니다. 이게 비어 있으면 '앱 게시'가 회색으로 잠겨 있습니다.
+     - 애플리케이션 홈페이지: `https://github.com/minjaejeo/youtube-board`
+     - 개인정보처리방침 링크: `https://github.com/minjaejeo/youtube-board/blob/main/PRIVACY.md`
+     - 서비스 약관 링크: 비워 둠
+     - 승인된 도메인: `github.com`
+     - 개발자 연락처 정보: 본인 이메일
+     - *직접 고쳐 쓰는(fork) 경우 위 두 주소를 자기 저장소 주소로 바꿉니다.*
    - **대상(Audience) → 앱 게시(프로덕션으로 전환)**를 누릅니다. *테스트 상태로 두면 7일마다 연결이 풀립니다.*
    - 본인만 쓰는 앱이라 구글 심사는 받지 않아도 됩니다. 연결할 때 "확인되지 않은 앱" 화면이 나오면 **고급 → (안전하지 않음)으로 이동**을 누르면 됩니다.
 4. **클라이언트 → 클라이언트 만들기**
