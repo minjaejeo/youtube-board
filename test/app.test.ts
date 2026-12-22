@@ -11,9 +11,15 @@ import { openDb, recentAudit, quotaToday, kvGet } from '../server/store.ts';
 import { secretBox } from '../server/secretbox.ts';
 import { featureRoutes } from '../server/routes.ts';
 import { setQuiet } from '../server/log.ts';
+import { createPostPw } from '../server/postpw.ts';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 setQuiet(true);
 const PW = 'correct-horse-battery';
+const POST_PW = 'only-the-owner-knows';
+const tmp = mkdtempSync(join(tmpdir(), 'ytb-app-'));
+const postPwFile = join(tmp, 'post-password.json');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CH = 'UCmychannel0000000000000';
 
@@ -84,10 +90,10 @@ before(async () => {
   port = (server.address() as { port: number }).port;
   const auth = await createAuth(PW);
   const google = createGoogle({ client: { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-test-secret' }, redirectUri: `http://localhost:${port}/oauth/callback`, fetchFn: fakeGoogle, db, box: secretBox(Buffer.alloc(32, 3)) });
-  const routes = featureRoutes({ auth, google, db, ai: fakeAi, now: Date.now, redirectUri: `http://localhost:${port}/oauth/callback`, syncHours: 6 });
+  const routes = featureRoutes({ auth, google, db, ai: fakeAi, now: Date.now, redirectUri: `http://localhost:${port}/oauth/callback`, syncHours: 6, postPw: createPostPw(postPwFile) });
   handler = createApp({ auth, allowedOrigins: [`http://127.0.0.1:${port}`, `http://localhost:${port}`], publicDir: join(root, 'public'), routes });
 });
-after(() => { server.close(); });
+after(() => { server.close(); rmSync(tmp, { recursive: true, force: true }); });
 
 function raw(method: string, path: string, headers: Record<string, string> = {}, body?: unknown): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; json: any; text: string }> {
   return new Promise((resolve, reject) => {
@@ -181,7 +187,40 @@ test('대시보드: 항목별로 따로 — 하나 실패해도 나머지는 보
   assert.equal((await raw('GET', '/api/dashboard?days=5', { cookie })).status, 400);
 });
 
-test('댓글: 읽기 · 이미 답한 것/내 댓글 제외 · AI 초안 · 올리기는 재확인 + 확인 + 감사', async () => {
+test('올리기 비밀번호: 없으면 막힘 · 로그인 비밀번호로는 안 열림 · 해시만 저장 · 바꿀 때 지금 것 필요', async () => {
+  const reply = () => raw('POST', '/api/comments/cmt0000001/reply', H(), { text: '고마워요!', confirm: true });
+  assert.equal((await reply()).json.error, 'POST_PW_NOT_SET');
+  assert.equal((await raw('POST', '/api/post-unlock', H(), { password: PW })).json.error, 'POST_PW_NOT_SET');
+  assert.equal((await raw('GET', '/api/status', { cookie })).json.post.set, false);
+  assert.equal((await raw('POST', '/api/post-password', H(), { next: 'short' })).status, 400);
+  assert.equal((await raw('POST', '/api/post-password', H(), { next: PW })).json.error, 'SAME_AS_LOGIN'); // 로그인 비밀번호와 같으면 거부
+  assert.equal((await raw('POST', '/api/post-password', H(), { next: POST_PW })).status, 200); // 처음: 로그인 재확인(30분 안)으로 정함
+  const file = readFileSync(postPwFile, 'utf8');
+  assert.ok(!file.includes(POST_PW), '올리기 비밀번호가 평문으로 저장됨');
+  assert.equal((await reply()).json.error, 'POST_UNLOCK_REQUIRED');
+  assert.equal((await raw('POST', '/api/post-unlock', H(), { password: PW })).status, 401); // 로그인 비밀번호로는 안 열림
+  assert.equal((await raw('POST', '/api/post-unlock', H(), { password: 'wrong-post-password' })).status, 401);
+  assert.equal((await reply()).json.error, 'POST_UNLOCK_REQUIRED');
+  // 바꾸기: 지금 올리기 비밀번호 없이(로그인 재확인만으로)는 못 바꿈
+  assert.equal((await raw('POST', '/api/post-password', H(), { next: 'another-post-password' })).status, 401);
+  assert.equal((await raw('POST', '/api/post-password', H(), { old: PW, next: 'another-post-password' })).status, 401);
+  assert.equal((await raw('POST', '/api/post-unlock', H(), { password: POST_PW })).status, 200);
+  const st = await raw('GET', '/api/status', { cookie });
+  assert.deepEqual(st.json.post, { set: true, unlocked: true });
+  assert.ok(recentAudit(db).some(x => x.action === 'post_pw_set' && x.ok));
+  assert.ok(recentAudit(db).some(x => x.action === 'post_unlock' && !x.ok));
+  // 다른 세션(로그인 비밀번호만 아는 쪽)은 올리기 비밀번호 없이는 못 올림
+  const other = await raw('POST', '/api/login', {}, { password: PW });
+  const oc = String((other.headers['set-cookie'] as string[])[0]).split(';')[0];
+  const ocsrf = (await raw('GET', '/api/me', { cookie: oc })).json.csrf;
+  const oh = { cookie: oc, 'x-csrf-token': ocsrf, origin: `http://127.0.0.1:${port}` };
+  assert.equal((await raw('POST', '/api/step-up', oh, { password: PW })).status, 200);
+  assert.equal((await raw('POST', '/api/comments/cmt0000001/reply', oh, { text: '몰래', confirm: true })).json.error, 'POST_UNLOCK_REQUIRED');
+  assert.equal((await raw('POST', '/api/videos/vid000001/apply', oh, { title: '몰래', confirm: true })).json.error, 'POST_UNLOCK_REQUIRED');
+  assert.equal(calls.filter(c => c.method === 'PUT' || (c.url.includes('/youtube/v3/comments') && c.method === 'POST')).length, 0);
+});
+
+test('댓글: 읽기 · 이미 답한 것/내 댓글 제외 · AI 초안 · 올리기는 올리기 비밀번호 + 확인 + 감사', async () => {
   const list = await raw('GET', '/api/comments', { cookie });
   assert.deepEqual(list.json.rows.map((r: any) => r.id), ['cmt0000001']); // B 는 이미 답함, 3 은 내 댓글
   aiCalls = [];
