@@ -12,7 +12,8 @@ import { request, NetError } from '../server/net.ts';
 import { checkReply, draftReply, draftVideo, checkVideoDraft, composeDescription, pickJson, childEnv, replyPrompt, AiError } from '../server/ai.ts';
 import { checkPatch, isoDurationSec } from '../server/youtube.ts';
 import { rowsOf, kstDate } from '../server/analytics.ts';
-import { setQuiet } from '../server/log.ts';
+import { setQuiet, setLogFile, log } from '../server/log.ts';
+import { safePath } from '../server/app.ts';
 
 setQuiet(true);
 const PW = 'correct-horse-battery';
@@ -181,4 +182,21 @@ test('유튜브 글 검사 · 기간 · 통계 줄 변환', () => {
   assert.equal(isoDurationSec('PT45S'), 45);
   assert.deepEqual(rowsOf({ columnHeaders: [{ name: 'day' }, { name: 'views' }], rows: [['2026-12-01', 5]] }), [{ day: '2026-12-01', views: 5 }]);
   assert.equal(kstDate(Date.parse('2026-12-21T16:00:00Z')), '2026-12-22');
+});
+
+test('기록: 파일에도 남기고, 경로는 물음표 뒤를 버린다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ytb-log-'));
+  try {
+    const f = join(dir, 'board.log');
+    setLogFile(f);
+    setQuiet(false);
+    const orig = process.stderr.write.bind(process.stderr);
+    process.stderr.write = (() => true) as typeof process.stderr.write; // 시험 출력은 화면에 안 냄
+    try { log.warn('요청 실패', { path: safePath('/oauth/callback?code=SECRET123&state=x'), code: 'GOOGLE_ERROR' }); }
+    finally { process.stderr.write = orig; setQuiet(true); setLogFile(null); }
+    const text = readFileSync(f, 'utf8');
+    assert.match(text, /\[warn\] 요청 실패/);
+    assert.match(text, /"path":"\/oauth\/callback"/);
+    assert.doesNotMatch(text, /SECRET123/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

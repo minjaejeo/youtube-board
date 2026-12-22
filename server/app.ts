@@ -171,12 +171,26 @@ export function createApp(d: AppDeps) {
       sendJson(res, r.status ?? 200, r.json ?? { ok: true }, r.setCookie);
     } catch (e) {
       if (res.headersSent) { res.destroy(); return; }
-      if (e instanceof HttpError) { sendJson(res, e.status, { error: e.code, message: e.message }); return; }
-      if (e instanceof NetError) { sendJson(res, 502, { error: 'GOOGLE_UNREACHABLE', message: e.message }); return; }
+      if (e instanceof HttpError) {
+        // 구글 · 서버 쪽 실패만 기록(메시지는 고정 문구 또는 정리된 구글 메시지 — 입력 원문 없음)
+        if (e.status >= 500 || /^(GOOGLE_|NO_CHANNEL|QUOTA)/.test(e.code)) log.warn('요청 실패', { path: safePath(req.url), code: e.code, msg: e.message.slice(0, 300) });
+        sendJson(res, e.status, { error: e.code, message: e.message });
+        return;
+      }
+      if (e instanceof NetError) {
+        log.warn('구글에 닿지 못함', { path: safePath(req.url), msg: e.message.slice(0, 200) });
+        sendJson(res, 502, { error: 'GOOGLE_UNREACHABLE', message: e.message });
+        return;
+      }
       log.error('처리 중 오류', { name: (e as Error)?.name, msg: String((e as Error)?.message ?? '').slice(0, 200) });
       sendJson(res, 500, { error: 'INTERNAL', message: '서버에서 문제가 생겼어요(기록을 남겼어요)' });
     }
   };
+}
+
+/** 기록용 경로: 물음표 뒤(구글이 돌려준 code 등)는 버린다 */
+export function safePath(u: string | undefined): string {
+  return String(u ?? '').split('?')[0].replace(/[^\w/.-]/g, '').slice(0, 100);
 }
 
 /** 문자열 입력 꺼내기(길이 상한) */

@@ -98,7 +98,7 @@ export function featureRoutes(d: RouteDeps): Route[] {
         return { redirect: `/?connect=${encodeURIComponent(code)}#settings` };
       }
       audit(db, 'google_connect', true, {}, now());
-      try { await syncAll('connect'); } catch (e) { log.warn('연결 직후 읽기 실패', { code: e instanceof HttpError ? e.code : (e as Error)?.name }); }
+      try { await syncAll('connect'); } catch (e) { log.warn('연결 직후 읽기 실패', { code: e instanceof HttpError ? e.code : (e as Error)?.name, msg: e instanceof HttpError ? e.message.slice(0, 300) : undefined }); }
       return { redirect: '/?connect=ok#settings' };
     } },
     { method: 'POST', path: '/api/google/disconnect', access: 'session', async handler(c) {
@@ -258,7 +258,7 @@ export function startAutoSync(d: RouteDeps & { routes: Route[] }) {
         await sync?.handler({ method: 'POST', url: new URL('http://localhost/api/sync'), ip: 'timer', cookie: undefined, sessionKey: null, body: {}, params: [] });
       }
     } catch (e) {
-      log.warn('자동 새로 읽기 실패', { code: e instanceof HttpError ? e.code : (e as Error)?.name });
+      log.warn('자동 새로 읽기 실패', { code: e instanceof HttpError ? e.code : (e as Error)?.name, msg: e instanceof HttpError ? e.message.slice(0, 300) : undefined });
     }
     if (!stopped) timer = setTimeout(tick, ms);
   };

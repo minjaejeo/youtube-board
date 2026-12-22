@@ -10,7 +10,7 @@ import { createGoogle } from './google.ts';
 import { claudeRunner } from './ai.ts';
 import { createApp } from './app.ts';
 import { featureRoutes, startAutoSync } from './routes.ts';
-import { log } from './log.ts';
+import { log, setLogFile } from './log.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let cfg: ReturnType<typeof loadConfig>;
@@ -20,6 +20,7 @@ try { cfg = loadConfig(process.env, root); } catch (e) {
   process.exit(78);
 }
 const db = openDb(cfg.dataDir);
+setLogFile(join(cfg.dataDir, 'board.log'));
 const box = secretBox(loadKey(cfg.dataDir));
 const auth = await createAuth(cfg.password);
 const google = createGoogle({ client: cfg.google, redirectUri: cfg.redirectUri, fetchFn: fetch, db, box });
